@@ -1,14 +1,11 @@
-
 from flask import Flask, request, jsonify
 from google import genai
-from google.genai import types
 import os
 
 app = Flask(__name__)
 
 client = genai.Client(
-    api_key=os.environ["GEMINI_API_KEY"],
-    http_options=types.HttpOptions(timeout=20000)
+    api_key=os.environ["GEMINI_API_KEY"]
 )
 
 @app.route("/")
@@ -23,25 +20,33 @@ def ask():
     if not isinstance(message, str) or not message.strip():
         return jsonify({"error": "Message required"}), 400
 
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=(
-                "You are HASAN AI. Reply naturally, briefly, "
-                "with an attitude and savage style while staying respectful. "
-                "User: " + message.strip()
+    prompt = (
+        "You are HASAN AI. Reply naturally and briefly "
+        "with an attitude and savage style, while staying respectful. "
+        "User: " + message.strip()
+    )
+
+    models = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite"
+    ]
+
+    for model in models:
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt
             )
-        )
 
-        return jsonify({
-            "reply": response.text or "Please try again."
-        })
+            if response.text:
+                return jsonify({"reply": response.text})
 
-    except Exception:
-        app.logger.exception("Gemini request failed")
-        return jsonify({
-            "error": "HASAN AI is temporarily busy. Try again shortly."
-        }), 503
+        except Exception:
+            app.logger.exception("Model failed: %s", model)
+
+    return jsonify({
+        "error": "HASAN AI is temporarily busy. Please try again."
+    }), 503
 
 
 if __name__ == "__main__":
